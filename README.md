@@ -1,542 +1,294 @@
-# Lippia Web sample project
+# Automatización Web – Shady Meadows B&B
 
-<!--## Architecture
+Proyecto de automatización de pruebas end-to-end sobre la aplicación **Shady Meadows B&B**, desarrollado en **Java** sobre la plantilla de **Lippia framework**, con **Cucumber/Gherkin**, **Selenium**, **TestNG** y el patrón **Page Object Model**. Los escenarios están escritos en español y cubren el recorrido completo de una reserva: desde que el visitante elige fechas hasta que el administrador la ve (y la elimina) en su panel.
 
-![Lippia Architecture Web](docs/img/architecture_web_lippia.png)
+## Qué tipo de pruebas son
 
-- Through Spring rest client, Lippia supports web tests, being able to reuse definitions from other tests as well as including this behavior in tests of other types such as mobile, API, etc.
+Este proyecto contiene **pruebas automatizadas de interfaz de usuario (UI)**.
+Selenium maneja un navegador real (Chrome) y hace lo mismo que haría una persona:
+escribe fechas, hace clic, completa formularios y lee lo que aparece en pantalla.
 
-- We believe that the best approach to automate testing from conception to deployment is to use BDD (Behaviour Driven Development) to include not just Developers, but Testers and Business Analysts, and that is why...   
+## Qué se automatizó y por qué
 
-The scenarios can be written using BDD methodology. 
-    
-    Given as a precondition
-    
-    When as actions
-    
-    Then as validations
-    
-    
-On each declared step you can insert the calls defined from service classes -->
+Una aplicación de reservas tiene dos actores y un flujo que los une:
 
-## System Requirements: 
-+ jdk: https://docs.oracle.com/en/java/javase/index.html (compatible jdk versions 1.8/14/17)
-+ maven: https://maven.apache.org/download.cgi 
-+ git client: https://www.atlassian.com/git/tutorials/install-git 
-+ docker 18.09+: https://docs.docker.com/install/linux/docker-ce/ubuntu/  _OPTIONAL_ 
-+ docker compose 1.24+: https://docs.docker.com/compose/install/ _OPTIONAL_ 
+- **Visitante**: busca disponibilidad, elige habitación y reserva.
+- **Administrador**: inicia sesión y controla la ocupación desde el panel.
+- **El vínculo**: una reserva hecha por el visitante tiene que aparecer, con los datos correctos, en el panel del administrador.
 
+Por eso los casos no prueban pantallas aisladas: cada feature representa una **historia de usuario** y el caso principal valida el recorrido completo entre ambos actores.
 
-"This project is licensed under the terms of the MIT license."
+| Feature | Actor | Qué valida |
+|---|---|---|
+| `login.feature` | Administrador | Que se pueda acceder al panel de gestión |
+| `reservation.feature` | Visitante → Administrador | Que una reserva se cree bien y quede registrada |
+| `rooms.feature` | Administrador | Que pueda ver y eliminar reservas por habitación |
 
-# Update Version Lippia 3
+---
 
-## Main Features: 
-- Added multiple reports of extent reports
-- Added the feature to handle the chrome options by a json file
-- Include project type properties that allows to decide which library would need for the project
-- Added the dependency for lippia report server 
-- Cucumber version updated
+## Casos de prueba
 
+### 1. Login de administrador
 
-# Getting started
+**Archivo:** `login.feature` · **Tags:** `@regression @admin @shadymeadows @login @smoke`
 
-This project has the intention of showing a way practically how to use Lippia Automation Framework to build automated tests by using Gherkin and Page-Object Model pattern.  
-This sample project includes the required components as binaries, docker containers and configuration files to simply download and run a set of sample tests in your local computer, using the Lippia container stack described bellow.
+**Historia:** *Como administrador, quiero iniciar sesión en el panel, para gestionar las reservas del alojamiento.*
 
+**Flujo:**
+1. Ingresa a la página principal.
+2. Hace clic en **Admin**.
+3. Ingresa usuario y contraseña.
+4. Hace clic en **Login**.
+5. Es redirigido al panel de Rooms.
 
-- ## Running with Maven
+**Qué representa:** es la puerta de entrada a toda la parte administrativa. Si este escenario falla, los demás que dependen del panel también van a fallar, por eso está marcado como `@smoke`.
 
-  + ### First Step
+**Decisión propia:** las credenciales no están escritas en el `.feature`; el paso dice "ingresa username y password" y los valores se leen de las propiedades (`PropertyManager`). Así el escenario es legible y los datos sensibles no quedan expuestos en el Gherkin.
 
-    + Download and unzip the source repository for this guide, or clone it using Git:   
-    ```
-    $ git clone https://gitlab.com/lippia/products/samples/lippia-web-sample-project.git
-    ```
+---
 
-    + Go to root directory:   
-    ```
-    $ cd lippia-web-sample-project
-    ```   
+### 2. Crear una reserva exitosa (flujo E2E)
 
-  + ### Second Step
+**Archivo:** `reservation.feature` · **Tags:** `@smoke @e2e @HU4 @reservaExitosa`
 
-    If you want to run tests locally, you need maven as a minimum requirement   
-    + Make sure you have installed maven correctly   
+**Historia (HU4):** *Como visitante, quiero reservar una habitación completando mis datos, para asegurar mi estadía.*
 
-    ```
-    $ mvn --version
+**Flujo:**
+1. Ingresa Check-in `24/12/2026` y Check-out `25/12/2026`.
+2. Hace clic en **Check Availability** y llega a la sección *Our Rooms*.
+3. Hace clic en **Book Now** sobre la habitación **Single**.
+4. Verifica que se muestra la página de esa habitación.
+5. Hace clic en **Reserve Now**, completa Firstname, Lastname, Email y Phone.
+6. Vuelve a hacer clic en **Reserve Now**.
+7. Verifica el mensaje **Booking Confirmed**.
+8. Verifica que las fechas confirmadas coinciden con las ingresadas.
+9. Entra al panel de administración y comprueba que la reserva quedó registrada.
 
-      OUTPUT:
-        Apache Maven 3.8.2 (ea98e05a04480131370aa0c110b8c54cf726c06f)
-        Maven home: /opt/apache-maven-3.8.2
-        Java version: 17.0.9, vendor: Debian, runtime: /usr/lib/jvm/java-17-openjdk-amd64
-        Default locale: en_US, platform encoding: UTF-8
-        OS name: "linux", version: "5.10.0-6parrot1-amd64", arch: "amd64", family: "unix"
-    ```
+**Qué representa:** es el escenario más importante del proyecto: el camino feliz completo, de punta a punta. No se conforma con ver el cartel de confirmación; **va al panel de administración a comprobar que el dato realmente se guardó**.
 
-    If you don't see a similar output:
-    + Make sure you have the maven path configured   
-    #### Linux user
-    ```
-    $ grep -Ew '(.*)(M2_HOME)' ~/.bashrc
+**Decisiones propias:**
+- **Doble verificación de fechas:** la pantalla de confirmación muestra las fechas en formato `yyyy-MM-dd` y el usuario las ingresa como `dd/MM/yyyy`. Se escribió `formatearFecha()` para convertirlas y comparar el rango completo (`2026-12-24 - 2026-12-25`).
+- **Verificación cruzada con el panel:** se guardan nombre, apellido y fechas ingresados y se busca una fila que coincida con *los cuatro datos a la vez*. Así no se confunde con reservas de otras ejecuciones.
+- **Limpieza automática:** al terminar la verificación se elimina la reserva creada
 
-      OUTPUT:
-        M2_HOME=/opt/apache-maven-3.8.2
-        PATH=$PATH:$M2_HOME/bin
-    ```   
-    #### Windows user
-    ```
-    $ set
+---
 
-      OUTPUT:
-        M2_HOME=C:\Program Files\apache-maven-3.8.2
-        PATH=%PATH%;%M2_HOME%\bin;
-    ```
+### 3. Verificar que la reserva aparece en el panel Rooms
 
-  + ### Third Step
+**Archivo:** `rooms.feature` · **Tags:** `@admin @rooms @regression @shadymeadows @verificarReserva`
 
-  + To run the tests with maven, we must execute the following command:
+**Historia:** *Como administrador, quiero ver y eliminar las reservas de cada habitación, para mantener el control de la ocupación.*
 
-  ```
-  $ mvn clean test
+**Flujo:**
+1. *(Precondición)* Se realiza una reserva con check-in `26/12/2026` y check-out `27/12/2026`.
+2. El administrador inicia sesión.
+3. Entra a la habitación **Single**.
+4. Visualiza los datos de la reserva.
 
-  ```
-  + Additionally, other options are available for running the tests, as outlined in the following table:
-    ```
-        * -D is used to define system properties or command-line properties, which Maven will utilize during the project's building and/or execution process.
-        * Using -P followed by the profile name allows Maven to apply the configurations associated with that specific profile during the project's build process.
-        * -Pparallel: indicates the profile that enables the opening of multiple execution threads.
-        * -PchromeHeadless: indicates the profile that runs in headless mode, meaning it does not open the browser.
+**Qué representa:** el lado del administrador. A diferencia del escenario 2, acá la reserva **no es el objetivo de la prueba, es la precondición**: se crea con un solo paso reutilizable y la prueba se concentra en lo que ve el admin.
 
+**Decisiones propias:**
+- Se creó el paso compuesto `se realizo una reserva con checkin ... y checkout ...` que encapsula todo el flujo de reserva con datos fijos (`test_roomsAdmin`, `test_Admin`). Esto evita repetir 10 pasos en cada escenario y mantiene el `.feature` corto y legible.
+- Cada escenario usa **fechas distintas** para que nunca choquen entre sí aunque se ejecuten seguidos o en paralelo.
 
-           |                                   Command                                              |                        Description                             |
-           |----------------------------------------------------------------------------------------|----------------------------------------------------------------|
-           | clean test -DforkCount=0                                                               | In case you need to debug, for use in the IDE runner           |
-           | mvn clean test -DforkCount=0  "-Dcucumber.tags=@Smoke"                                 | Specifying a tag and including the debug option                |
-           | mvn clean test -Pparallel -PchromeHeadless -Plocal                                     | Multiple profiles enabled                                      |
-           | mvn clean test -PLocal -PchromeHeadless "-Dcucumber.tags=@Accounts and @Regression"    | Multiple tags and profiles enabled                             |
-  ```
+## Por qué el E2E no termina en "Booking Confirmed"
 
+Una pantalla de *Booking Confirmed* solo demuestra que **la interfaz mostró un
+mensaje**. No garantiza que la reserva exista en el sistema: el mensaje podría
+aparecer aunque el dato no se haya guardado.
 
-- ## Running with Docker
+Por eso el flujo principal (`@e2e`) cruza dos partes de la aplicación:
 
-    ## Docker stack
+1. **Lado del huésped:** busca disponibilidad, elige habitación, completa sus
+   datos, reserva y verifica el mensaje y las fechas confirmadas.
+2. **Lado del administrador:** inicia sesión en el panel y comprueba que la reserva
+   aparece en la habitación correcta, con el mismo nombre, apellido y fechas.
+3. **Limpieza:** elimina la reserva creada, para poder ejecutar el test las
+   veces que haga falta sin dejar datos sucios.
 
-    The following project includes the basic Docker Lippia Containers to run this Web sample project. You can choose the code from your favourite IDE, to run from console or from Jenkins by using the Docker Stack.
+ Si el mensaje de confirmación aparece pero la reserva no está en el panel, la prueba falla.
 
-    Note that if you don't have installed docker & docker-compose, [Click here](#system-requirements)
+---
 
-    + ### First Step
-      - Make sure you have installed docker-engine correctly   
-      ```
-      $ docker --version
-        OUTPUT:
-          Docker version 19.03.15, build 99e3ed8919
-      ```   
-    
-    + ### Second Step
-      - Make sure you have installed docker-compose correctly
-      ```
-      $ docker-compose --version
-        OUTPUT:
-          docker-compose version 1.29.2, build 5becea4c
-      ```   
+### 4. Eliminar una reserva
 
-    + ### Third Step   
-        #### Execute tests in you local machine   
-        
-        - Go to root project folder and you will find a pom.xml file   
-        ```
-        $ cd lippia-web-sample-project
-        ```   
-        
-        - Run the following command: 
+**Archivo:** `rooms.feature` · **Tags:** `@deleteReservation`
 
-        In case the command "**sudo**" is not used in Windows.
+**Flujo:**
+1. *(Precondición)* Se realiza una reserva con check-in `27/12/2026` y check-out `28/12/2026`.
+2. El administrador inicia sesión.
+3. Entra a la habitación **Single**.
+4. Elimina la reserva del cliente.
 
-        ```
-        $ sudo docker-compose up --abort-on-container-exit --exit-code-from lippia_zalenium
+**Qué representa:** la baja de una reserva, la operación inversa a la del escenario 2. Cierra el ciclo de vida completo: **crear → ver → eliminar**.
 
-          OUTPUT:
-            Creating network "lippia-web-sample-project_default" with the default driver
-            Creating lippia-web-sample-project_zalenium_1 ... done
-            Creating lippia-web-sample-project_lippia_zalenium_1 ... done
-            Attaching to lippia-web-sample-project_zalenium_1, lippia-web-sample-project_lippia_zalenium_1
-            ...
-        ```   
-    
+**Decisión propia:** este escenario usa `eliminarReserva()` (que **falla si no encuentra** la reserva), mientras que los de verificación usan `limpiarReserva()` (que **no falla** si no hay nada que borrar). Son dos comportamientos distintos a propósito: acá eliminar *es* la prueba, en los otros es solo ordenar.
 
-# Reports[](url)
+---
 
-We believe that the reports should express the results of our tests in the most legible, detailed and pleasant way possible, so that in this way, our clients have at their disposal a report on the operation and behavior of their product, as well as the performance of the team. That is why Lippia, in addition to supporting the integration with **ExtentReport**, provides a **ReportServer** for each client.   
-Next, we will see the structure of the project and from where we can access them.
+## Decisiones de diseño
 
-### Reports are generated in the folder called **target**, which will be generated once the execution of the test suite is finished.   
-Note that the following structure is part of the report generated with ExtentReport library.
-```
-├── lippia-web-sample-project
-|   ├── docs
-|   |   └── ...
-|   ├── src
-|   |   └── ...
-│   ├── target
-│   |   └── reports
-|   |       └── index.html
-|   └── ...
+Estas son las decisiones que fui tomando durante el armado y la razón de cada una.
+
+### Locators dinámicos con `%s`
+En lugar de escribir un locator por cada habitación o botón, se usan XPath parametrizados:
+
+```java
+public static final String BUTTON_BOOK_NOW =
+  "xpath://*[@id='rooms']//div[contains(@class,'room-card')][.//*[normalize-space()='%s']]//a[normalize-space()='Book now']";
 ```
 
-<!--
-### Graphic example 
-```
-~@ignore for now
-```  
-![ExtentReport example](docs/images/extentReportExample.png)
--->
+Con un solo locator se puede reservar cualquier habitación (`Single`, `Double`, etc.) pasando el nombre como parámetro. Lo mismo ocurre con `BUTTON_RESERVE_NOW`, `TIPO_ROOMS` o `MENSAJE_RESERVA_CONFIRMED`.
 
-## Multiple reports templates:
- - With this version of Lippia the user has the possibility to choose which kind of template for html reports is the best for the project requirements.
-   The user only needs to turn on the flag in the extent.properties file located in src/test/resources.
-   
-   
-### Some examples of this are
-   
-#### Avenstack template:   
-   ![aventstack_report](docs/images/aventstack_report.png)
-   
-#### BDD template:   
-   ![bbd_report](docs/images/bbd_report.png)
-   
-#### Cards template:   
-   ![cards_report](docs/images/cards_report.png)
+### Ingreso de fechas robusto
+El campo de fecha es un datepicker, y escribir directamente no siempre funciona. `escribirFecha()` selecciona todo (`Ctrl+A`), borra, escribe la fecha y presiona `TAB` para confirmar y cerrar el calendario.
 
-## Lippia Test Manager
-This integration uses an adaptar that automatically ingests results of Scenarios into Lippia Test Manager.
-You just simply need to implement [_LTM-adapter-cucumber4-JVM_](https://github.com/Crowdar/LTM-adapter-cucumber4-JVM) and you can see the results in Lippia Test Manager as an Automated Run Result.
-To configure your automation project to inject results into LTM, you should do the following things:
+### Esperar a que el calendario se cierre
+Antes de hacer clic en **Check Availability** se espera a que el popup del calendario (`react-datepicker-popper`) esté invisible; de lo contrario el popup puede tapar el botón y el clic falla de forma intermitente.
 
-Include property reference ${test-manager.report} in cucumber options (pom.xml)
-To set following properties, you need obtain an account in LTM (visit the web https://www.lippia.io/ to start free trial account)
-Properties:
+### `scrollAlCentro` antes de interactuar
+Los elementos se centran en pantalla con `CommonUtils.scrollAlCentro()` antes de hacer clic. Evita errores de elemento tapado por headers o banners, que eran la causa más común de falsos fallos.
 
-TEST_MANAGER_API_HOST: https://example.com
+### Esperas explícitas, nunca `Thread.sleep`
+Se usan `waitVisibility`, `waitClickable`, `waitPresence` y `waitInvisibility`. Los tiempos se adaptan al comportamiento real de la página y no a un valor fijo.
 
-TEST_MANAGER_RUN_NAME: id run in project
+### Datos compartidos entre pasos
+Los servicios guardan `checkinIngresado`, `checkoutIngresado`, `nombreReserva` y `apellidoReserva` como variables estáticas. Esto permite que un paso al final del escenario (ej. verificar en el panel) sepa exactamente qué reserva buscar, sin repetir los datos en el `.feature`.
 
-TEST_MANAGER_PROJECT_CODE: id project to inject test execution results
+> Para ejecución paralela, estos valores deberían guardarse con `MyThreadLocal.setData(key, value)` para que cada hilo tenga los suyos (ver la sección de runners).
 
-TEST_MANAGER_USERNAME: username Account LTM
+### Limpieza de datos de prueba
+`verificarReservaYLimpiar()` verifica la reserva dentro de un `try` y elimina el dato en el `finally`:
 
-TEST_MANAGER_PASSWORD: password Account LTM
-    ![ltm-runLists](docs/images/LTM-RunLists.png)
-    ![ltm-run](docs/images/LTM-RunAutomatedResult.png)
+- Si la verificación **pasa**, se limpia y el entorno queda como estaba.
+- Si **falla**, igual se limpia, para no dejar reservas basura que rompan la siguiente ejecución.
+- Si no hay nada que borrar, no lanza error ni **tapa el fallo original**.
 
-## Project structure
+### Mensaje de error claro
+Si la reserva no aparece en el panel, el assert dice exactamente cuál faltó: `No se encontró la reserva Pedro Apellido (2026-12-24 a 2026-12-25) en el panel`. Eso ahorra tiempo al analizar un fallo.
 
-A typical Lippia Test Automation project usually looks like this 
+### Gherkin en español y por historia de usuario
+Los escenarios están en español, con cada feature encabezada por su historia de usuario ("Como... quiero... para...") y tags por nivel (`@smoke`, `@regression`), por funcionalidad (`@admin`, `@reservation`) y por historia (`@HU4`), lo que permite ejecutar solo lo que se necesite.
+
+## Alcance y límites
+
+- La verificación en el panel también es por interfaz: confirma que el dato es
+  visible desde otra parte de la aplicación, pero no consulta la base de datos
+  directamente.
+- Los datos de la reserva se guardan en variables `static`, por lo que los
+  tests se ejecutan en forma secuencial (no en paralelo).
+- Las fechas de los escenarios son fijas y deben actualizarse cuando caduquen.
+
+---
+
+## Cómo está armado el proyecto
+
+Se sigue el patrón **Page Object Model** en cuatro capas:
 
 ```
-  .
-├── main
-│     ├── java
-│     │     └── lippia
-│     │           └──web
-│     │               ├── contants
-│     │               │       └── GoogleConstants
-│     │               ├── reporters 
-│     │               │       └──CucumberReporter
-│     │               ├── services        
-│     │               │       ├── GoogleHomeService
-│     │               │       └── GoogleSearchResultService
-│     │               └── steps     
-│     │                       └── GoogleSearchSteps
-│     └── resources
-│           └── browsers
-│                 ├── config.properties
-│                 ├── cucumber.properties
-│                 ├── extent.properties
-│                 └── log4j.properties
-├── test
-│     └── resources
-│             └── web
-│                   └──features
-│                         └── googleSearch.feature
+Feature (Gherkin)  →  Steps  →  Services  →  Constants
+   qué se prueba      enlace     cómo se hace   dónde está
 ```
 
-
-Folder's description:
-
-|Path   |Description     |
-|-------|----------------|
-|main\java\\...\contants\\\*.java|Folder with all the **web elements' locators** matching steps with java code|
-|main\java\\...\services\\\*.java|Folder with all the **PageObjects** matching steps with java code|
-|main\java\\...\steps\\\*Steps.java|Folder with all the **steps** which match with Gherkin Test Scenarios |
-|test\resources\web.features\\\*.feature|Folder with all the **feature files** containing **Test Scenarios** and **Sample Data** |
-|main\resources|Folder with all configuration needed to run Lippia |
-
-In this example, *GoogleHomeService* is the first web page the framework will interact with. The **steps** defined in *GoogleSearchSteps* to execute the *Test Scenarios* defined in Gherkin language. 
-
-|File   | Description    |
-|-------|----------------|
-|GoogleConstants    | Constants : Define web elements' locators. And between each element in the webpage *GoogleHomeService & GoogleSearchResultService * you want to interact with. |
-|GoogleHomeService    | Define base URL to navigate. And between each element in the webpage *GoogleHomeService * you want to interact with. You need to add one new file for each page you want to navigate in your tests. |
-|GoogleSearchResultService.java   | Where making assertion and getting results.   |
-|GoogleSteps.java   | StepObject: Code to support the behaviour of each **step** coded into the feature files for the *GoogleHomeService & GoogleSearchResultService* web page. This code executes the interaction between the Framework and the web application, and match the steps with the code who run interactions. |
-|googleSearch.feature| Feature file: Definition of the **Test Scenarios** with all the **steps** written in Cucumber format (http)|
-
-## Constants
-***
 ```
-public class GoogleConstants {
-
-    public static final String INPUT_SEARCH_XPATH = "xpath://input[@class='gLFyf gsfi']";
-    public static final String SEARCH_BUTTON_NAME = "name:btnK";
-    public static final String STATS_ID = "id:rcnt";
-
-
-}
+.
+├── src
+│   ├── main
+│   │   ├── java/lippia/web
+│   │   │   ├── constants   → locators de cada página
+│   │   │   │   ├── HomeConstants
+│   │   │   │   ├── LoginConstants
+│   │   │   │   ├── ReservationConstants
+│   │   │   │   └── RoomsConstants
+│   │   │   ├── services    → acciones y validaciones (Page Objects)
+│   │   │   │   ├── HomeServices
+│   │   │   │   ├── LoginServices
+│   │   │   │   ├── ReservationServices
+│   │   │   │   └── RoomsServices
+│   │   │   ├── steps       → step definitions de Cucumber
+│   │   │   │   ├── HomeSteps
+│   │   │   │   ├── LoginSteps
+│   │   │   │   ├── ReservationSteps
+│   │   │   │   └── RoomsSteps
+│   │   │   └── utils
+│   │   │       └── CommonUtils
+│   │   └── resources       → configuración de Lippia y navegadores
+│   └── test/resources/features
+│       ├── login.feature
+│       ├── reservation.feature
+│       └── rooms.feature
+├── pom.xml
+├── testngSecuencial.xml
+└── testngParallel.xml
 ```
 
+| Capa | Responsabilidad | Ejemplo |
+|---|---|---|
+| **Constants** | Solo guardan locators. Si cambia el HTML, se toca solo acá. | `HomeConstants.INPUT_CHECKIN` |
+| **Services** | Una acción de negocio por método; extienden `ActionManager`. | `HomeServices.ingresarCheckin()` |
+| **Steps** | Traducen cada frase Gherkin a una llamada a un servicio, sin lógica propia. | `@When("el usuario ingresa Check-in {string}")` |
+| **Features** | Describen el comportamiento en lenguaje de negocio. | `reservation.feature` |
 
-## Services
-***
-```
-public class GoogleHomeService extends ActionManager {
+**Page Objects por pantalla:** Home (búsqueda y selección de habitación), Reservation (formulario y confirmación), Login y Rooms (panel de administración).
 
-    public static void navegarWeb(){
-        navigateTo(PropertyManager.getProperty("web.base.url"));
-    }
+---
 
-    public static void enterSearchCriteria(String text) {
-        setInput(GoogleConstants.INPUT_SEARCH_XPATH, text);
-    }
+## Cómo ejecutarlo
 
-    public static void clickSearchButton() {
-        click(GoogleConstants.SEARCH_BUTTON_NAME);
-    }
-}
+### Requisitos
+- **JDK** 1.8 / 14 / 17
+- **Maven** (verificá con `mvn --version`)
+- **Git**
+- **Google Chrome**
 
-public class GoogleSearchResultService extends ActionManager {
+### Pasos
 
-    private static WebElement stats() {
-        return getElement(GoogleConstants.STATS_ID);
-    }
+```bash
+# 1. Clonar el repositorio
+git clone https://github.com/warenycialarisai-rgb/automatizacion-web.git
+cd automatizacion-web
 
-    public static String getStats() {
-        return stats().getText();
-    }
-
-    public static void verifyResults(){
-        Assert.assertFalse(getStats().isEmpty());
-    }
-}
+# 2. Ejecutar todas las pruebas
+mvn clean test
 
 ```
 
+### Ejecutar solo lo que necesitás (por tags)
 
-## Step Object   
-***
-    
-```
-public class GoogleSearchSteps extends PageSteps {
+| Qué querés correr | Comando |
+|---|---|
+| Pruebas de humo | `mvn clean test "-Dcucumber.tags=@smoke"` |
+| Toda la regresión | `mvn clean test "-Dcucumber.tags=@regression"` |
+| Solo el flujo de reserva | `mvn clean test "-Dcucumber.tags=@reservation"` |
+| Solo funcionalidades de admin | `mvn clean test "-Dcucumber.tags=@admin"` |
+| Un escenario puntual | `mvn clean test "-Dcucumber.tags=@deleteReservation"` |
+| Combinar tags | `mvn clean test "-Dcucumber.tags=@admin and @smoke"` |
 
-    @Given("The client is in google page")
-    public void home() {
-        GoogleHomeService.navegarWeb();
-    }
+### Antes de correr: las fechas
+Los escenarios usan fechas fijas de diciembre de 2026. **Deben ser futuras** respecto al día de ejecución; si ya pasaron, el calendario las rechaza y las pruebas fallan. Actualizalas en los `.feature` cuando haga falta (usá fechas distintas por escenario).
 
-    @When("^The client search for word (.*)$")
-    public void search(String criteria) {
-        GoogleHomeService.enterSearchCriteria(criteria);
-        GoogleHomeService.clickSearchButton();
-    }
+---
 
-    @Then("The client verify that results are shown properly")
-    public void statVerfication() {
-        GoogleSearchResultService.verifyResults();
+## Configuración
 
-    }
+En `src/main/resources` (ver `config.properties`):
 
-}
-```
+| Propiedad | Descripción |
+|---|---|
+| `web.base.url` | URL base de la aplicación |
+| `username` | Usuario administrador |
+| `password` | Contraseña del administrador |
 
-## Feature File
-***
+**Navegador:** este proyecto usa `WEB_CHROME`, definido en el `pom.xml`:
 
-The Test Scenarios can be written using BDD metodology. This project includes Cucumber as BDD interpreter which is supported by Lippia by default. On each declared step you can insert the calls defined from service classes            
-    
-```
-Feature: As a potential client i need to search in google to find a web site
+---
 
-  @Smoke
-  Scenario: The client search by "crowdar"
-    Given The client is in google page
-    When The client search for word crowdar
-    Then The client verify that results are shown properly
+## Reportes
 
-  @Smoke
-  Scenario: The client search by "A utomation"
-    Given The client is in google page
-    When The client search for word Automation
-    Then The client verify that results are shown properly
+Al terminar la ejecución se genera el reporte en:
 
-  @Smoke
-  Scenario: The client search by "Docker"
-    Given The client is in google page
-    When The client search for word Docker
-    Then The client verify that results are shown properly
+target/reports/index.html
 
-  @Smoke
-  Scenario: The client search by "Lippia"
-    Given The client is in google page
-    When The client search for word Lippia
-    Then The client verify that results are shown properly
-```
+---
 
-## Chrome driver options file:   
- - Added the ability to set up the options for the chromedriver in order to have all of the properties setted. For example the user is allowed to set the headless value.
-
-```
- {
-  "browserName": "chrome",
-  "goog:chromeOptions": {"args": ["disable-infobars", "--ignore-certificate-errors", "start-maximized"], 
-               "extensions": [],
-               "prefs": {"printing.enabled": false}
-  }, 
-  "platform": "ANY"
-} 
-```
-
-## Project type options:
-- The project type option allows the user to say Lippia which library would need to download. For this project is set the WEB_CHROME one that uses the library for this webdriver.
-  This option can be changed in the pom.xml file
-  You can get more information checking the readme from lippia-core project.
-  
-  ProjectTypes for web project:     
-
-  WEB_CHROME
-        crowdar.projectType=WEB_CHROME
-        crowdar.projectType.driverCapabilities.jsonFile=src/main/resources/browsers/chromeCapabilities.json
-        crowdar.setupStrategy=web.DownloadLatestStrategy
-
-  WEB_FIREFOX
-        crowdar.projectType=WEB_FIREFOX
-        crowdar.projectType.driverCapabilities.jsonFile=src/main/resources/browsers/firefoxCapabilities.json
-        crowdar.setupStrategy=web.DownloadLatestStrategy
-
-  WEB_EDGE
-        crowdar.projectType=WEB_EDGE
-        crowdar.projectType.driverCapabilities.jsonFile=src/main/resources/browsers/edgeCapabilities.json
-        crowdar.setupStrategy=web.DownloadLatestStrategy
-
-  WEB_IE
-        crowdar.projectType=WEB_IE
-        crowdar.projectType.driverCapabilities.jsonFile=src/main/resources/browsers/ieCapabilities.json
-        crowdar.setupStrategy=web.DownloadLatestStrategy
-
-  WEB_SAFARI
-        crowdar.projectType=WEB_SAFARI
-        crowdar.projectType.driverCapabilities.jsonFile=src/main/resources/browsers/safariCapabilities.json
-        crowdar.setupStrategy=web.DownloadLatestStrategy 
-
-## Runners
-***
-```
-├── lippia-web-sample-project
-│   ├── docs
-│   │   └── ...
-│   ├── src
-│   │   ├── main
-│   ├── java
-│   │     └── ...
-│   ├── resources 
-│   │     └── ...
-│   ├── test
-│   │     ├── resources
-│   │     │ └── ...
-│   │ 
-│   ├── pom.xml
-│   ├── testngParallel.xml
-│   ├── testngSecuencial.xml
-│          
-│  
-```
-
-
-The test cases are executed using **TestNG** class. This class is the main entry point for running tests in the TestNG framework. By creating their own TestNG object and invoke it on a testng.xml.
-
-    | **Attribute**                     | **Description**                                                                   | 
-    |-----------------------------------|-----------------------------------------------------------------------------------| 
-    | name                              | The name of this suite. It is a **mandatory** attribute.                          |  
-    | verbose                           | Whether TestNG should run different threads to run this suite.                    |  
-    | parallel                          | Whether TestNG should run different threads to run this suite.                    |
-    | thread-count                      | The number of threads to use, if parallel mode is enabled (ignored other-wise).   |  
-    | annotations                       | The type of annotations you are using in your tests.                              |  
-    | time-out                          | The default timeout that will be used on all the test methods found in this test. |  
-
-### testngSecuencial.xml  
-
-```
-<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE suite SYSTEM "http://testng.org/testng-1.0.dtd">
-<suite name="BDD Test Suite" verbose="10" parallel="tests" thread-count="1" configfailurepolicy="continue">
-    <test name="TestNg Secuencial runner Tests" annotations="JDK" preserve-order="true">
-        <classes>
-            <class name="com.crowdar.bdd.cukes.TestNGSecuencialRunner"/>
-        </classes>
-    </test>
-</suite>
-
-```
-
-### testngParallel.xml  
-
-```
-<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE suite SYSTEM "http://testng.org/testng-1.0.dtd">
-<suite name="BDD Test Suite" verbose="1" parallel="methods" data-provider-thread-count="1" thread-count="1" configfailurepolicy="continue">
-    <test name="TestNg parellel runner Tests" annotations="JDK" preserve-order="true">
-        <classes>
-            <class name="com.crowdar.bdd.cukes.TestNGParallelRunner"/>
-        </classes>
-    </test>
-</suite>
-```
-
-This file captures your entire testing and makes it easy to describe all your test suites and their parameters in one file, which you can check in your code repository or e-mail to coworkers.
-
-### pom.xml
-
-A Project Object Model or POM is the fundamental unit of work in Maven. It is an XML file that contains information about the project and configuration details used by Maven to build the project. It contains default values for most projects. Examples for this is the build directory, which is target; the source directory, which is **src/main/java**; the test source directory, which is **src/test/resources**; and so on. When executing a task or goal, Maven looks for the POM in the current directory. It reads the POM, gets the needed configuration information, then executes the goal.
-
-### How to select Sequential or Parallel Runner:
- 
-**Sequential Runner:**  
-    
-- In the pom.xml file, it looks for the POM in the current directory and assign the value of "testngSecuencial.xml".  
-    
-- This would be as follows:
-```  
-        <runner>testngSecuencial.xml</runner>
-```         
-
-**Parallel Runner:**  
-    
-- In the pom.xml file, it looks for the POM in the current directory and assign the value of "testingParalel.xml"  
-    
-- This would be as follows:  
-```
-        <runner>testngParallel.xml</runner>
-```        
-### How to avoid data concurrency:
-
-- In our Lippia core we have a class called **MyThreadLocal** which allows us to save variables in independent threads for each execution. This functionality provides us with the solution to data concurrency in parallel executions.
-
-Use the setData() method to save our variables:
-```
-MyThreadLocal.setData(key, value)
-```
-Use the getData() method to obtain the value of our variable saved in our thread:
-```
-MyThreadLocal.getData(key)
-``` 
+Basado en el [Lippia Web Sample Project](https://gitlab.com/lippia/products/samples/lippia-web-sample-project).

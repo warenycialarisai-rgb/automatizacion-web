@@ -28,7 +28,7 @@
         <!-- cucumber options -->
         <cucumber.stepsDefinitions>--glue / </cucumber.stepsDefinitions>
         <cucumber.hooks>--glue	com/crowdar/bdd/cukes/hooks</cucumber.hooks>
-        <cucumber.tags>@practico4</cucumber.tags>
+        <cucumber.tags>@e2e</cucumber.tags>
         <pretty.plugin>--plugin pretty</pretty.plugin>
         <crowdar.cucumber.plugins>--plugin pretty --plugin com.aventstack.extentreports.cucumber.adapter.ExtentCucumberAdapter: --plugin com.crowdar.examples.listeners.CucumberListener:</crowdar.cucumber.plugins>
         <crowdar.extent.host.name>LocalMachine</crowdar.extent.host.name>
@@ -39,7 +39,7 @@
         <crowdar.cucumber.option>src/test/resources/web/features ${cucumber.hooks} ${cucumber.stepsDefinitions} --tags 'not @Ignore' --tags ${cucumber.tags} ${cucumber.report}</crowdar.cucumber.option>
 
         <!-- client project custom properties -->
-        <web-app.url>https://www.saucedemo.com/</web-app.url>
+        <web-app.url>https://automationintesting.online//</web-app.url>
 
     </properties>
     <profiles>
